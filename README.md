@@ -39,7 +39,7 @@
 
 **Your files are left alone**
 
-- Reading Room never changes your documents and never creates files in your folders. Everything you add is stored in VS Code's own storage for the extension, with a [backup](#your-data) in your user folder so that uninstalling does not delete it. The only other file it writes is a PDF you download, where you choose.
+- Reading Room never changes your documents, and creates no files in your folders unless you ask it to [keep your annotations in a folder](#annotations-that-travel-with-a-folder). Everything you add is stored in VS Code's own storage for the extension, with a [backup](#your-data) in your user folder so that uninstalling does not delete it. The only other file it writes is a PDF you download, where you choose.
 
 ## Contents
 
@@ -59,6 +59,7 @@
 - [Download](#download)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Settings](#settings)
+- [Annotations that travel with a folder](#annotations-that-travel-with-a-folder)
 - [Your data](#your-data)
 - [What Markdown and text files look like](#what-markdown-and-text-files-look-like)
 - [Troubleshooting](#troubleshooting)
@@ -345,12 +346,26 @@ All commands are in the Command Palette: type **Reading Room**. Commands without
 | `readingRoom.chromiumPath` | _(empty)_ | Path to a Chrome, Edge or Chromium executable; empty means detect one |
 | `readingRoom.chromiumDownload` | `ask` | `ask`: offer to download Chromium when no browser is found; `never`: show an error instead |
 | `readingRoom.translationDownload` | `ask` | `ask`: offer to download a language pack when a translation needs one; `never`: translate only with the packs that are on this computer |
+| `readingRoom.folderAnnotations.enabled` | `true` | Show the annotations kept in a folder's `.reading-room`, and keep yours there when you choose to (see [Annotations that travel with a folder](#annotations-that-travel-with-a-folder)). `false`: `.reading-room` is neither read nor written |
 
 The settings are the same in every workspace: workspace settings cannot change them.
 
+## Annotations that travel with a folder
+
+Reading Room can keep a copy of your annotations in the folder you have open in VS Code, so they go wherever the folder goes: a git repository, a synced folder, a zip file for a classmate.
+
+- **Turn it on** with **Reading Room: Keep Annotations in This Folder…**, or **Keep annotations in this folder** in the ⋯ menu of the viewer. Reading Room asks first, then makes a folder named `.reading-room` with one small file per annotated document, under `.reading-room/annotations/`.
+- **What goes into the folder**: highlights with their notes, drawings, text boxes and each document's glossary. **What stays on this computer**: the reading marker, the zoom, the undo history and the reading sounds. The files hold no path of your computer. Anyone who gets the folder can read them.
+- **In a clone**, or any copy of a folder that has `.reading-room`, its annotations show up as soon as you open one of its documents. Yours stay on this computer: the first time you annotate there, Reading Room asks whether to save them in the folder too (**Save in This Folder**) or keep them private (**Keep Mine Private**).
+- **Two people, one folder**: annotations are merged one by one. What each adds is kept; an annotation changed on both sides keeps the newer change; a change wins over a deletion. The files are made for git (one annotation per line, always in the same order), and `.reading-room/.gitattributes` lets git keep both sides when two people annotate the same document.
+- **Deletions follow the folder**: an annotation deleted from the folder's copy is deleted here too, and Reading Room says so, with a **Restore** button. What was removed this way is kept for 30 days: **Reading Room: Restore Annotations Removed by the Folder…** brings it back.
+- **Renames**: a document renamed, moved or deleted in VS Code takes its file in `.reading-room` with it. When a document renamed outside VS Code is opened, Reading Room looks for the file of a missing document with the same name and asks before it uses it. **Reading Room: Remove Folder Annotations of Missing Files…** clears the files of documents that are gone.
+- **Turn it off** with **Reading Room: Stop Keeping My Annotations in This Folder…** (or the ⋯ menu entry again): keep yours private from now on, or delete the `.reading-room` folder. Your own annotations stay on this computer either way.
+- Nothing is read or written in a folder you have not trusted (Restricted Mode). The setting `readingRoom.folderAnnotations.enabled` turns the whole feature off.
+
 ## Your data
 
-Highlights, notes, drawings, text boxes, glossaries, reading positions and your own sounds live in VS Code's storage for this extension, never in your folders. **Reading Room: Reveal Annotation Data Folder** opens it.
+Highlights, notes, drawings, text boxes, glossaries, reading positions and your own sounds live in VS Code's storage for this extension, never in your folders unless you turn on [annotations that travel with a folder](#annotations-that-travel-with-a-folder). **Reading Room: Reveal Annotation Data Folder** opens it.
 
 - **Backup**: VS Code deletes an extension's storage when the extension is uninstalled. So Reading Room keeps a second copy of your annotations, of your glossaries and of the undo history, in a folder of its own outside VS Code. When it is installed again and finds no annotations, it brings them back from there and tells you. **Reading Room: Reveal Backup Folder** opens the folder:
 
@@ -404,7 +419,9 @@ Highlights, notes, drawings, text boxes, glossaries, reading positions and your 
 - The glossary is not written into the PDF you download.
 - While the first part of a long document is on screen, the rest is not there yet: the page count grows, and **Go to** the reading marker waits for its page.
 - Reading sounds play only while a Reading Room tab is open.
-- Renames done outside VS Code are not detected (use _Reattach Annotations_).
+- Renames done outside VS Code are not detected (use _Reattach Annotations_). In a folder that keeps its annotations in `.reading-room`, a renamed document is found by its file name only.
+- Annotations are kept in a folder only for the folders open in VS Code (the workspace folders) on this computer's disk, not in a `.reading-room` of a folder above them, nor in remote or virtual workspaces.
+- Free drawings on the pages of a Markdown file can sit slightly off on a computer that lays out the pages differently (another browser version, other fonts).
 
 ## Credits
 

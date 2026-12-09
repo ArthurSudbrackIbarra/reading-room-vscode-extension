@@ -57,6 +57,16 @@ export interface ViewerInit {
   history?: StoredHistory;
   /** The translate tool: the languages there are packs for, and the one translations are into (the last one picked, shared by all files). */
   translate?: { languages: TranslateLanguage[]; to: string };
+  /** The entry "Keep annotations in this folder" of More (absent: hidden). */
+  folder?: FolderMenuState;
+}
+
+/** The entry "Keep annotations in this folder" of More. */
+export interface FolderMenuState {
+  /** The document is in a folder on disk, and the feature is on: the entry is shown. */
+  available: boolean;
+  /** The reader keeps their annotations of this folder in its `.reading-room` (checked). */
+  kept: boolean;
 }
 
 export interface DrawStyle {
@@ -129,6 +139,8 @@ export type HostToViewer =
   | { type: 'theme'; theme: PageTheme }
   /** Whether selecting text opens the selection bar changed (here or in another viewer). */
   | { type: 'quietSelection'; quiet: boolean }
+  /** Whether the annotations of this document's folder are kept in its `.reading-room` changed. */
+  | { type: 'folder'; folder: FolderMenuState }
   | { type: 'document'; fileName: string; uri: string }
   | { type: 'requestExport'; requestId: number }
   | { type: 'undo' }
@@ -168,7 +180,9 @@ export type ViewerCommand =
   /** Asks the reader to confirm, then deletes every text box of the file. */
   | 'deleteAllTextBoxes'
   /** Offers the terms defined in other documents that are written in this one. */
-  | 'importGlossary';
+  | 'importGlossary'
+  /** Keep the annotations of the document's folder in its `.reading-room`, or stop (the host asks first). */
+  | 'keepInFolder';
 
 export type ViewerToHost =
   | { type: 'ready' }

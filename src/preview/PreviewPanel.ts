@@ -10,7 +10,7 @@ import { pinnedExport } from '../export/pin';
 import { count, downloadMessage } from '../export/summary';
 import type { CopyHint } from '../anchoring/diff';
 import { hashText } from '../anchoring/textModel';
-import type { CustomSoundView, ExportHighlight, HostToViewer, ViewerToHost } from '../shared/messages';
+import type { CustomSoundView, ExportHighlight, FolderMenuState, HostToViewer, ViewerToHost } from '../shared/messages';
 import { MAX_RECENT_COLORS, normalizeHex, sanitizeInk, type HexColor, type Ink } from '../shared/colors';
 import {
   MAX_DRAWINGS,
@@ -48,7 +48,7 @@ import type { SoundLibrary } from '../store/SoundLibrary';
 import { AUTO, CONTEXT_CHARS, MAX_TRANSLATE_CHARS } from '../shared/translate';
 import type { TranslationService } from '../translate/TranslationService';
 import { sanitizeTerms, sortTerms, termKey } from '../shared/glossary';
-import type { GlossaryStore } from '../store/GlossaryStore';
+import type { GlossaryStore, ListedGlossary } from '../store/GlossaryStore';
 import { readSettings } from '../util/settings';
 import { RenderError, type PartialRender, type RenderService } from './RenderService';
 import type { SoundCoordinator } from './SoundCoordinator';
@@ -94,6 +94,8 @@ export interface PanelHost {
   readonly customSoundsUri: vscode.Uri;
   /** The translate tool (shared by all viewers). */
   readonly translation: TranslationService;
+  /** The folder copy of the annotations (`<folder>/.reading-room`), when there is one to follow. */
+  readonly folders?: PanelFolders;
   /** A reading sounds request from a viewer's controls. */
   soundRequest(panel: PreviewPanel, request: SoundRequest): void;
   uiState(): UiState;
@@ -116,6 +118,18 @@ export interface PanelHost {
   focusChanged(panel: PreviewPanel, focused: boolean): void;
   viewStateChanged(panel: PreviewPanel): void;
   disposed(panel: PreviewPanel): void;
+}
+
+/** What a viewer needs of the folder copy of the annotations (FolderSync). */
+export interface PanelFolders {
+  /** Syncs the document with its folder's copy before the viewer gets its annotations (at most two seconds). */
+  beforeOpen(panel: PreviewPanel): Promise<void>;
+  /** What the entry "Keep annotations in this folder" of More shows. */
+  menuFor(uri: vscode.Uri): Promise<FolderMenuState>;
+  /** The entry was clicked: turn keeping annotations in the folder on or off (asking first). */
+  toggle(panel: PreviewPanel): Promise<void>;
+  /** The glossaries kept in the document's folder for documents never opened on this computer. */
+  folderGlossaries(uri: vscode.Uri, localKeys: Set<string>): Promise<ListedGlossary[]>;
 }
 
 interface ShownPdf {
@@ -629,6 +643,13 @@ export class PreviewPanel implements vscode.Disposable {
     this.posted = undefined;
     this.ready = true;
     this.host.sounds.pageLoaded(this);
+    // The folder's annotations first, so the viewer opens with them (never longer than two seconds).
+    await this.host.folders?.beforeOpen(this).catch((err: unknown) => this.host.log.error(`Syncing the folder annotations of ${this.fileName} failed: ${String(err)}`));
+    if (this.disposed) return;
+    const folder = await this.host.folders?.menuFor(this.uri).catch((err: unknown) => {
+      this.host.log.error(`Reading the folder state of ${this.fileName} failed: ${String(err)}`);
+      return undefined;
+    });
     const { record, readOnly } = await this.recordForViewer();
     const history = readOnly ? undefined : await this.host.history.get(this.ref);
     const glossary = await this.host.glossary.get(this.ref);
@@ -666,6 +687,7 @@ export class PreviewPanel implements vscode.Disposable {
         pages: record.pages,
         history,
         translate: { languages: this.host.translation.languages(), to: ui.translateTo ?? this.host.translation.defaultTarget() },
+        ...(folder ? { folder } : {}),
       },
     } satisfies HostToViewer);
     const queued = this.outbox.splice(0);
@@ -970,6 +992,11 @@ export class PreviewPanel implements vscode.Disposable {
     this.post({ type: 'quietSelection', quiet });
   }
 
+  /** Whether the entry "Keep annotations in this folder" of More is shown, and checked. */
+  setFolderMenu(folder: FolderMenuState): void {
+    this.post({ type: 'folder', folder });
+  }
+
   async setTheme(theme: PageTheme): Promise<void> {
     if (theme === this.theme) return;
     this.theme = theme;
@@ -1031,7 +1058,10 @@ export class PreviewPanel implements vscode.Disposable {
     const store = this.host.glossary;
     const ownKey = this.host.store.keyOf(this.ref);
     const own = new Set((await store.get(this.ref)).map((t) => termKey(t.term)));
-    const others = (await store.list()).filter((g) => g.key !== ownKey);
+    const listed = await store.list();
+    // The folder's glossaries too, for its documents never opened on this computer.
+    const fromFolder = (await this.host.folders?.folderGlossaries(this.uri, new Set(listed.map((g) => g.key)))) ?? [];
+    const others = [...listed, ...fromFolder].filter((g) => g.key !== ownKey);
     if (others.length === 0) {
       void vscode.window.showInformationMessage(
         'There are no terms to import yet: no other document has a glossary. Define terms with the glossary tool (the book with an A), then import them here.',
@@ -1212,6 +1242,9 @@ export class PreviewPanel implements vscode.Disposable {
         break;
       case 'importGlossary':
         await this.importGlossary();
+        break;
+      case 'keepInFolder':
+        await this.host.folders?.toggle(this);
         break;
     }
   }

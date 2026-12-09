@@ -1,6 +1,9 @@
 // Crash-safe file replacement: write a temp file next to the target, fsync it, then rename it
 // over the target. A crash at any point leaves either the old or the new file, never a mix.
 // This module and export/ are the only places that write files (see test/unit/writeGuard.test.ts).
+// They write into the extension's storage folder and its backup, and, in a workspace, only inside
+// `<folder>/.reading-room/` of a folder whose reader turned that on: those calls come only through
+// the guarded gate of store/FolderMirror.ts, which checks the place before it calls these.
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, promises as fs, readdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -83,9 +86,28 @@ export async function removeFile(path: string): Promise<void> {
   await fs.rm(path, { force: true });
 }
 
-/** Removes a folder of the storage folder with everything in it (a downloaded language pack). */
+/**
+ * Removes a folder with everything in it: a downloaded language pack of the storage folder, and
+ * a folder's `.reading-room` when its reader asked to delete it (FolderMirror, after its gate).
+ */
 export async function removeFolder(path: string): Promise<void> {
   await fs.rm(path, { recursive: true, force: true });
+}
+
+/**
+ * Removes a folder only if it is empty (never what is in it). Used by FolderMirror to take away the
+ * folders of `.reading-room/annotations/` that its last sidecar left. False if it was not empty or
+ * not there.
+ */
+export async function removeEmptyFolder(path: string): Promise<boolean> {
+  try {
+    await fs.rmdir(path);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? '';
+    if (code === 'ENOTEMPTY' || code === 'EEXIST' || code === 'ENOENT') return false;
+    throw err;
+  }
 }
 
 /** Sets a file's modification time (the PDF cache uses it as "last used"). */

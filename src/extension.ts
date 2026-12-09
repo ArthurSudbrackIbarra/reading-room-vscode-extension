@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { PdfCache } from './cache/PdfCache';
+import { FolderSync } from './preview/FolderSync';
 import { PreviewManager } from './preview/PreviewManager';
 import { RenderService } from './preview/RenderService';
 import { copyFolderFromFirst } from './store/atomicWrite';
@@ -20,6 +21,7 @@ let store: HighlightStore | undefined;
 let history: HistoryStore | undefined;
 let glossary: GlossaryStore | undefined;
 let backup: Backup | undefined;
+let folders: FolderSync | undefined;
 let renderer: RenderService | undefined;
 
 /**
@@ -143,7 +145,10 @@ export function activate(context: vscode.ExtensionContext): void {
   store = new HighlightStore({
     dir: annotations,
     log,
-    onFilesChanged: (key) => copies.changed(key),
+    onFilesChanged: (key) => {
+      copies.changed(key);
+      folders?.changed(key);
+    },
     onMigrate: async (from, to) => {
       await history?.migrate(from, to);
       await glossary?.migrate(from, to);
@@ -162,14 +167,26 @@ export function activate(context: vscode.ExtensionContext): void {
   // The undo history of each document is kept next to its annotations (and in the backup with them).
   history = new HistoryStore({ dir: annotations, keyOf: (ref) => annotationsStore.keyOf(ref), log, onFilesChanged: (key) => copies.changed(key) });
   // So is the glossary of each document: all of them together are every term the reader defined.
-  glossary = new GlossaryStore({ dir: annotations, keyOf: (ref) => annotationsStore.keyOf(ref), log, onFilesChanged: (key) => copies.changed(key) });
+  glossary = new GlossaryStore({
+    dir: annotations,
+    keyOf: (ref) => annotationsStore.keyOf(ref),
+    log,
+    onFilesChanged: (key) => {
+      copies.changed(key);
+      folders?.changed(key);
+    },
+  });
   // Converted PDFs live in the extension's own storage folder, never next to the documents.
   const pdfCache = new PdfCache({ dir: vscode.Uri.joinPath(context.globalStorageUri, 'cache').fsPath, log });
   renderer = new RenderService(context, log);
   // The translator starts (in a worker thread) with the first translation, not here.
   const translation = new TranslationService(context, log);
-  manager = new PreviewManager(context, log, store, history, renderer, pdfCache, translation, glossary);
-  context.subscriptions.push(manager, renderer, translation);
+  // The folder copy of the annotations (`<folder>/.reading-room`), for the folders whose reader wants it.
+  const folderSync = new FolderSync(context, log, store, glossary, () => manager);
+  folders = folderSync;
+  manager = new PreviewManager(context, log, store, history, renderer, pdfCache, translation, glossary, folderSync);
+  context.subscriptions.push(manager, renderer, translation, folderSync);
+  folderSync.start();
 
   const m = manager;
   const withPanel = (fn: (panel: NonNullable<ReturnType<PreviewManager['current']>>) => unknown) => () => {
@@ -230,6 +247,10 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     'readingRoom.clearCache': () => m.clearCache(),
     'readingRoom.showLog': () => log.show(true),
+    'readingRoom.keepInFolder': () => folderSync.keepInFolder(),
+    'readingRoom.stopKeepingInFolder': () => folderSync.stopKeepingInFolder(),
+    'readingRoom.restoreRemovedByFolder': () => folderSync.restoreRemoved(),
+    'readingRoom.cleanFolderAnnotations': () => folderSync.cleanFolderAnnotations(),
   };
   for (const [id, handler] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(id, handler));
@@ -238,6 +259,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export async function deactivate(): Promise<void> {
   try {
+    // First: a pending sync with the folder may still change the stores.
+    await folders?.flush();
     await store?.flush();
     await history?.flush();
     await glossary?.flush();

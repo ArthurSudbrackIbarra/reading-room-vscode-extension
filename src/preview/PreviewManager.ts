@@ -14,6 +14,7 @@ import type { HistoryStore } from '../store/HistoryStore';
 import { SoundLibrary, type SoundFile } from '../store/SoundLibrary';
 import { RENDER_SETTINGS, SECTION, readSettings } from '../util/settings';
 import { duplicateOf, hintFor } from './copyHints';
+import type { FolderSync } from './FolderSync';
 import { sanitizeSections } from '../shared/ui';
 import { MAX_CACHE_BYTES, PreviewPanel, kindOf, panelTitle, type PanelHost, type UiState } from './PreviewPanel';
 import type { RenderService } from './RenderService';
@@ -67,6 +68,8 @@ export class PreviewManager implements vscode.Disposable, PanelHost {
     readonly pdfCache: PdfCache,
     readonly translation: TranslationService,
     readonly glossary: GlossaryStore,
+    /** The folder copy of the annotations (absent in tests). */
+    readonly folders?: FolderSync,
   ) {
     const saved = context.globalState.get<Partial<UiState>>(UI_STATE_KEY) ?? {};
     this.ui = {
@@ -242,6 +245,17 @@ export class PreviewManager implements vscode.Disposable, PanelHost {
     this.sounds.viewerClosed(panel, this.current());
   }
 
+  /** The viewer of a document, if one is open. */
+  panelFor(uri: vscode.Uri): PreviewPanel | undefined {
+    const panel = this.panels.get(uri.toString());
+    return panel && !panel.isDisposed ? panel : undefined;
+  }
+
+  /** Every open viewer. */
+  openPanels(): PreviewPanel[] {
+    return [...new Set(this.panels.values())].filter((p) => !p.isDisposed);
+  }
+
   /** The viewer a command applies to: the active one, else the only one. */
   current(): PreviewPanel | undefined {
     if (this.activePanel && !this.activePanel.isDisposed) return this.activePanel;
@@ -362,6 +376,8 @@ export class PreviewManager implements vscode.Disposable, PanelHost {
           // VS Code reopens PDF editors under the new name; that viewer may have loaded before the move.
           else void this.panels.get(newUri.toString())?.reloadHighlights();
         }
+        // The folder copy follows (after the stores moved; it logs its own failures).
+        await this.folders?.renamed(oldUri, newUri, isDirectory);
       } catch (err) {
         this.log.error(`Could not move highlight data for ${oldUri.toString()}: ${String(err)}`);
         void vscode.window.showWarningMessage(

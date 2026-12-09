@@ -2,7 +2,7 @@
   "name": "reading-room",
   "displayName": "Reading Room",
   "description": "A quiet place to read and study inside VS Code. Open PDF, Markdown and text files as pages, highlight them, write notes, draw and type on them, translate what you select on your own computer, keep a glossary of the terms you meet, keep your place, play rain or a fireplace while you read, and download it all as a PDF.",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "publisher": "ArthurSudbrackIbarra",
   "license": "MIT",
   "repository": {
@@ -42,6 +42,7 @@
     "translate",
     "translation",
     "glossary",
+    "portable annotations",
     "bookmark",
     "ambient sounds"
   ],
@@ -245,6 +246,26 @@
         "command": "readingRoom.showLog",
         "title": "Show Log",
         "category": "Reading Room"
+      },
+      {
+        "command": "readingRoom.keepInFolder",
+        "title": "Keep Annotations in This Folder…",
+        "category": "Reading Room"
+      },
+      {
+        "command": "readingRoom.stopKeepingInFolder",
+        "title": "Stop Keeping My Annotations in This Folder…",
+        "category": "Reading Room"
+      },
+      {
+        "command": "readingRoom.restoreRemovedByFolder",
+        "title": "Restore Annotations Removed by the Folder…",
+        "category": "Reading Room"
+      },
+      {
+        "command": "readingRoom.cleanFolderAnnotations",
+        "title": "Remove Folder Annotations of Missing Files…",
+        "category": "Reading Room"
       }
     ],
     "menus": {
@@ -385,6 +406,22 @@
         },
         {
           "command": "readingRoom.deleteAllTextBoxes",
+          "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
+        },
+        {
+          "command": "readingRoom.keepInFolder",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "readingRoom.stopKeepingInFolder",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "readingRoom.restoreRemovedByFolder",
+          "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
+        },
+        {
+          "command": "readingRoom.cleanFolderAnnotations",
           "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
         }
       ]
@@ -537,6 +574,12 @@
           "default": true,
           "scope": "application",
           "description": "Keep a second copy of your annotations (highlights, notes, drawings, text boxes, reading positions and the undo history) in a folder outside VS Code's storage. VS Code deletes an extension's storage when the extension is uninstalled; with this copy, your annotations come back when Reading Room is installed again. The folder is on this computer only, never in your own folders: run \"Reading Room: Reveal Backup Folder\" to see it. Turning this off stops the copying and leaves the folder as it is; delete it yourself to remove the copy."
+        },
+        "readingRoom.folderAnnotations.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Let Reading Room show the annotations kept in a folder's .reading-room directory, and keep yours there when you choose to (\"Reading Room: Keep Annotations in This Folder…\"). Nothing is put in a folder unless you choose it for that folder. Turned off, .reading-room directories are neither read nor written; your annotations stay on this computer."
         }
       }
     },
