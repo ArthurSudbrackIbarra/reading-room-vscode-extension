@@ -94,7 +94,7 @@ export class FolderSync implements vscode.Disposable {
   }
 
   enabled(): boolean {
-    return readSettings().folderAnnotations && vscode.workspace.isTrusted;
+    return readSettings().portableAnnotations && vscode.workspace.isTrusted;
   }
 
   /** The innermost workspace folder on disk a path is in. */
@@ -118,7 +118,7 @@ export class FolderSync implements vscode.Disposable {
       vscode.workspace.onDidGrantWorkspaceTrust(() => void this.reevaluate()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => void this.reevaluate()),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration(`${SECTION}.folderAnnotations.enabled`)) void this.reevaluate();
+        if (e.affectsConfiguration(`${SECTION}.portableAnnotations.enabled`)) void this.reevaluate();
       }),
       vscode.workspace.onDidDeleteFiles((e) => void this.onDelete(e)),
     );
@@ -130,7 +130,7 @@ export class FolderSync implements vscode.Disposable {
     try {
       await this.mirror.pruneSafetyNets();
     } catch (err) {
-      this.log.warn(`Could not clean the safety net of folder annotations: ${errorText(err)}`);
+      this.log.warn(`Could not clean the safety net of portable annotations: ${errorText(err)}`);
     }
     if (!this.enabled()) return;
     for (const root of this.fileRoots()) {
@@ -255,7 +255,7 @@ export class FolderSync implements vscode.Disposable {
     const first = await Promise.race([run.then(() => 'done' as const), timer]);
     if (first === 'late') {
       late = true;
-      this.log.info(`The folder annotations of ${ref.uri} take long: the viewer opens with what is on this computer`);
+      this.log.info(`The portable annotations of ${ref.uri} take long: the viewer opens with what is on this computer`);
       void run.then((outcome) => {
         if (late && outcome.changedLocal && !panel.isDisposed) void panel.reloadHighlights();
       });
@@ -286,19 +286,19 @@ export class FolderSync implements vscode.Disposable {
       this.toldDamaged.add(place.sidecar);
       const sidecar = outcome.damaged.sidecar;
       void vscode.window
-        .showWarningMessage(`Reading Room could not read the folder's annotations of ${file} (.reading-room). Your own annotations are not affected.`, 'Open the File')
+        .showWarningMessage(`Reading Room could not read the portable annotations of ${file} in ${folder}/.reading-room. Your own annotations are not affected.`, 'Open the File')
         .then((choice) => {
           if (choice) void vscode.window.showTextDocument(vscode.Uri.file(sidecar), { preview: false });
         });
     }
     if (outcome.writeError && !this.toldCannotWrite.has(place.root)) {
       this.toldCannotWrite.add(place.root);
-      void vscode.window.showWarningMessage(`Reading Room could not save annotations in ${folder}/.reading-room: ${outcome.writeError}. They are kept on this computer.`);
+      void vscode.window.showWarningMessage(`Reading Room could not save portable annotations in ${folder}/.reading-room: ${outcome.writeError}. They are kept on this computer.`);
     }
     if (outcome.newer && !this.toldNewer) {
       this.toldNewer = true;
       void vscode.window.showInformationMessage(
-        'The annotations in this folder were saved by a newer version of Reading Room. They are shown, but yours are not saved in the folder until you update the extension.',
+        `The portable annotations of "${folder}" were saved by a newer version of Reading Room. They are shown, but yours are not saved there until you update the extension.`,
       );
     }
     if (outcome.removed > 0) this.addToBurst(ref, outcome.removed);
@@ -306,29 +306,29 @@ export class FolderSync implements vscode.Disposable {
     if (outcome.mode === 'undecided' && outcome.localChange) void this.askOnce(place.root);
   }
 
-  /** The first time a folder that keeps annotations gives some to a document: said once per folder, ever. */
+  /** The first time a folder with portable annotations gives some to a document: said once per folder, ever. */
   private async noticeOnce(root: string): Promise<void> {
     const key = this.mirror.rootKey(root);
     const shown = this.context.globalState.get<string[]>(NOTICE_KEY) ?? [];
     if (shown.includes(key)) return;
     await this.context.globalState.update(NOTICE_KEY, [...shown, key]);
     void vscode.window.showInformationMessage(
-      'Reading Room shows the annotations kept in this folder (.reading-room). Yours stay on this computer unless you choose to save them there.',
+      `"${nameOf(root)}" has portable annotations (.reading-room), and Reading Room shows them. Yours stay on this computer unless you make them portable too.`,
     );
   }
 
-  /** The reader annotated in a folder that keeps annotations and did not decide: asked once per session. */
+  /** The reader annotated in a folder with portable annotations and did not decide: asked once per session. */
   private async askOnce(root: string): Promise<void> {
     const key = this.mirror.rootKey(root);
     if (this.asked.has(key)) return;
     this.asked.add(key);
     const choice = await vscode.window.showInformationMessage(
-      'This folder keeps Reading Room annotations in .reading-room, where anyone with the folder can read them. Save yours there too?',
-      'Save in This Folder',
+      `"${nameOf(root)}" has portable annotations (.reading-room), which anyone with the folder can read. Make yours portable too?`,
+      'Make Mine Portable',
       'Keep Mine Private',
     );
     if ((await this.mirror.modeOf(root)) !== 'undecided') return;
-    if (choice === 'Save in This Folder') await this.becomeShared(root);
+    if (choice === 'Make Mine Portable') await this.becomeShared(root);
     else if (choice === 'Keep Mine Private') {
       await this.mirror.setChoice(root, 'private');
       await this.refreshModes();
@@ -354,8 +354,8 @@ export class FolderSync implements vscode.Disposable {
     const total = docs.reduce((sum, d) => sum + d.count, 0);
     const message =
       docs.length === 1
-        ? `Reading Room removed ${plural(total, 'annotation')} of ${nameOf(docs[0].ref.fsPath ?? docs[0].ref.uri)} because the folder's copy no longer has them.`
-        : `Reading Room removed ${plural(total, 'annotation')} from ${docs.length} documents because the folder's copy no longer has them.`;
+        ? `Reading Room removed ${plural(total, 'annotation')} of ${nameOf(docs[0].ref.fsPath ?? docs[0].ref.uri)} because the portable annotations (.reading-room) no longer have them.`
+        : `Reading Room removed ${plural(total, 'annotation')} from ${docs.length} documents because the portable annotations (.reading-room) no longer have them.`;
     const choice = await vscode.window.showInformationMessage(message, 'Restore');
     if (choice !== 'Restore') return;
     for (const { ref } of docs) {
@@ -376,7 +376,7 @@ export class FolderSync implements vscode.Disposable {
     if (panel && !panel.isDisposed) await panel.reloadHighlights();
   }
 
-  /** Command: put back annotations of the active document that the folder took away. */
+  /** Command: put back annotations of the active document that its portable annotations took away. */
   async restoreRemoved(): Promise<void> {
     const panel = this.viewers()?.current();
     if (!panel) {
@@ -387,12 +387,14 @@ export class FolderSync implements vscode.Disposable {
     const entries = await this.mirror.removedItems(ref);
     const file = nameOf(panel.uri.path);
     if (entries.length === 0) {
-      void vscode.window.showInformationMessage(`Reading Room has nothing to restore for ${file}: its folder took no annotations away in the last 30 days.`);
+      void vscode.window.showInformationMessage(
+        `Reading Room has nothing to restore for ${file}: no annotation was removed because of its portable annotations in the last 30 days.`,
+      );
       return;
     }
     const picked = await vscode.window.showQuickPick(
       entries.map((e) => ({ label: describeRemoved(e), description: `removed ${new Date(e.removedAt).toLocaleString()}`, entry: e })),
-      { canPickMany: true, title: `Restore annotations of ${file} removed by the folder`, placeHolder: 'Pick what to put back (newest first)' },
+      { canPickMany: true, title: `Restore annotations of ${file} removed because of its portable annotations`, placeHolder: 'Pick what to put back (newest first)' },
     );
     if (!picked || picked.length === 0) return;
     const restored = await this.mirror.restore(
@@ -416,7 +418,7 @@ export class FolderSync implements vscode.Disposable {
         await this.mirror.renamed(this.refFor(oldUri), to);
       }
     } catch (err) {
-      this.log.error(`Could not move the folder annotations of ${oldUri.toString()}: ${errorText(err)}`);
+      this.log.error(`Could not move the portable annotations of ${oldUri.toString()}: ${errorText(err)}`);
     }
   }
 
@@ -439,7 +441,7 @@ export class FolderSync implements vscode.Disposable {
       this.orphanAsked.add(key);
       const file = nameOf(panel.uri.path);
       const choice = await vscode.window.showInformationMessage(
-        `${file} has no annotations in this folder, but annotations for ${orphan.docRel}, which no longer exists, were found. Use them for this file?`,
+        `${file} has no portable annotations, but .reading-room has some for ${orphan.docRel}, which no longer exists. Use them for this file?`,
         'Use Them',
         'Not Now',
       );
@@ -448,7 +450,7 @@ export class FolderSync implements vscode.Disposable {
       this.report(ref, outcome);
       await panel.reloadHighlights();
     } catch (err) {
-      this.log.error(`Looking for the folder annotations of a renamed file failed: ${errorText(err)}`);
+      this.log.error(`Looking for the portable annotations of a renamed file failed: ${errorText(err)}`);
     }
   }
 
@@ -456,12 +458,12 @@ export class FolderSync implements vscode.Disposable {
 
   /** The root a command is about: the active document's, else one picked. */
   private async pickRoot(purpose: string, filter?: (root: string) => Promise<boolean>): Promise<string | undefined> {
-    if (!readSettings().folderAnnotations) {
-      void vscode.window.showInformationMessage('Keeping annotations in folders is turned off (the setting "Reading Room: Folder Annotations: Enabled").');
+    if (!readSettings().portableAnnotations) {
+      void vscode.window.showInformationMessage('Portable annotations are turned off (the setting "Reading Room: Portable Annotations: Enabled").');
       return undefined;
     }
     if (!vscode.workspace.isTrusted) {
-      void vscode.window.showInformationMessage('Reading Room keeps annotations in a folder only when the folder is trusted. Trust it first (Manage Workspace Trust).');
+      void vscode.window.showInformationMessage('Portable annotations work only in a trusted folder. Trust it first (Manage Workspace Trust).');
       return undefined;
     }
     const panel = this.viewers()?.current();
@@ -472,65 +474,65 @@ export class FolderSync implements vscode.Disposable {
     if (roots.length === 0) {
       void vscode.window.showInformationMessage(
         filter
-          ? 'None of the open folders keeps your Reading Room annotations.'
-          : 'Reading Room keeps annotations in a folder that is open in VS Code (and trusted). Open a folder first, with File > Open Folder.',
+          ? 'None of the open folders has your portable annotations turned on.'
+          : 'Portable annotations are saved in a workspace folder (open in VS Code, and trusted). Open a folder first, with File > Open Folder.',
       );
       return undefined;
     }
     if (roots.length === 1) return roots[0];
     const pick = await vscode.window.showQuickPick(
       roots.map((root) => ({ label: nameOf(root), description: root, root })),
-      { title: purpose, placeHolder: 'Pick the folder' },
+      { title: purpose, placeHolder: 'Pick the workspace folder' },
     );
     return pick?.root;
   }
 
-  /** Command: keep the annotations of a folder in its `.reading-room`. */
-  async keepInFolder(rootArg?: string): Promise<void> {
-    const root = rootArg ?? (await this.pickRoot('Keep Reading Room annotations in a folder'));
+  /** Command: turn on portable annotations for a workspace folder (saved in its `.reading-room`). */
+  async turnOn(rootArg?: string): Promise<void> {
+    const root = rootArg ?? (await this.pickRoot('Turn on portable annotations for a workspace folder'));
     if (!root) return;
     const name = nameOf(root);
     try {
       const mode = await this.mirror.modeOf(root);
       if (mode === 'shared') {
-        void vscode.window.showInformationMessage(`Reading Room already keeps your annotations in "${name}" (.reading-room).`);
+        void vscode.window.showInformationMessage(`Portable annotations are already on for "${name}": yours are saved in its .reading-room folder.`);
         return;
       }
       if (mode === 'none') {
         const answer = await vscode.window.showInformationMessage(
-          `Keep Reading Room annotations in "${name}"?`,
+          `Turn on portable annotations for "${name}"?`,
           {
             modal: true,
-            detail: `Reading Room will create the folder .reading-room in it and keep a copy of your highlights, notes, drawings, text boxes and glossaries of this folder's documents there. ${PRIVACY}`,
+            detail: `Reading Room will create a .reading-room folder at the root of the workspace folder "${name}" (${root}) and save a copy of your highlights, notes, drawings, text boxes and glossaries of the documents inside it there, so they travel with the folder: in git, a synced folder or a zip file. ${PRIVACY}`,
           },
-          'Keep in This Folder',
+          'Turn On',
         );
-        if (answer !== 'Keep in This Folder') return;
+        if (answer !== 'Turn On') return;
         await this.mirror.createMirror(root);
         if (!(await this.mirror.info(root)).exists) {
           const problem = (await this.mirror.info(root)).problem ?? 'it could not be made';
-          void vscode.window.showErrorMessage(`Reading Room could not keep annotations in "${name}": its .reading-room is not usable (${problem}).`);
+          void vscode.window.showErrorMessage(`Reading Room could not turn on portable annotations for "${name}": its .reading-room is not usable (${problem}).`);
           return;
         }
       } else {
         const answer = await vscode.window.showInformationMessage(
-          `Save your Reading Room annotations in "${name}"?`,
+          `Make your annotations portable in "${name}" too?`,
           {
             modal: true,
-            detail: `This folder keeps Reading Room annotations in .reading-room. Reading Room will keep a copy of your highlights, notes, drawings, text boxes and glossaries of its documents there too. ${PRIVACY}`,
+            detail: `The workspace folder "${name}" (${root}) has portable annotations in its .reading-room folder. Reading Room will save a copy of your highlights, notes, drawings, text boxes and glossaries of its documents there too. ${PRIVACY}`,
           },
-          'Save Mine in This Folder',
+          'Make Mine Portable',
         );
-        if (answer !== 'Save Mine in This Folder') return;
+        if (answer !== 'Make Mine Portable') return;
       }
       await this.becomeShared(root);
     } catch (err) {
-      this.log.error(`Keeping annotations in ${root} failed: ${errorText(err)}`);
-      void vscode.window.showErrorMessage(`Reading Room could not keep annotations in "${name}": ${errorText(err)}`);
+      this.log.error(`Turning on portable annotations for ${root} failed: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(`Reading Room could not turn on portable annotations for "${name}": ${errorText(err)}`);
     }
   }
 
-  /** The reader keeps their annotations of a root in the folder from now on: the first export. */
+  /** The reader's annotations of a root are portable from now on: the first export. */
   private async becomeShared(root: string): Promise<void> {
     await this.mirror.setChoice(root, 'shared');
     this.mirror.invalidate(root);
@@ -548,7 +550,7 @@ export class FolderSync implements vscode.Disposable {
         total: (count) => {
           if (count <= PROGRESS_FROM) return;
           void vscode.window.withProgress(
-            { location: vscode.ProgressLocation.Notification, title: `Reading Room: saving annotations in "${nameOf(root)}"`, cancellable: true },
+            { location: vscode.ProgressLocation.Notification, title: `Reading Room: saving portable annotations in "${nameOf(root)}"`, cancellable: true },
             (progress, token) => {
               token.onCancellationRequested(() => (cancelled = true));
               let last = 0;
@@ -566,12 +568,12 @@ export class FolderSync implements vscode.Disposable {
     } finally {
       finish?.();
     }
-    if (cancelled) this.log.info(`Saving the annotations in ${root} was cancelled: the rest is saved when those documents are opened`);
+    if (cancelled) this.log.info(`Saving the portable annotations in ${root} was cancelled: the rest is saved when those documents are opened`);
   }
 
-  /** Command: stop keeping the annotations of a folder in its `.reading-room`. */
-  async stopKeepingInFolder(rootArg?: string): Promise<void> {
-    const root = rootArg ?? (await this.pickRoot('Stop keeping Reading Room annotations in a folder', async (r) => (await this.mirror.info(r)).exists));
+  /** Command: turn off portable annotations for a workspace folder. */
+  async turnOff(rootArg?: string): Promise<void> {
+    const root = rootArg ?? (await this.pickRoot('Turn off portable annotations for a workspace folder', async (r) => (await this.mirror.info(r)).exists));
     if (!root) return;
     const name = nameOf(root);
     const pick = await vscode.window.showQuickPick(
@@ -579,7 +581,7 @@ export class FolderSync implements vscode.Disposable {
         { label: 'Keep mine private from now on', detail: 'The .reading-room folder stays as it is. Its annotations are still shown.', action: 'private' as const },
         { label: 'Delete the .reading-room folder…', detail: 'Your annotations stay on this computer.', action: 'delete' as const },
       ],
-      { title: `Stop keeping your annotations in "${name}"` },
+      { title: `Turn off portable annotations for "${name}"` },
     );
     if (!pick) return;
     try {
@@ -602,22 +604,22 @@ export class FolderSync implements vscode.Disposable {
       await this.mirror.setChoice(root, undefined);
       await this.refreshModes();
     } catch (err) {
-      this.log.error(`Stopping the folder annotations of ${root} failed: ${errorText(err)}`);
-      void vscode.window.showErrorMessage(`Reading Room could not change the folder annotations of "${name}": ${errorText(err)}`);
+      this.log.error(`Turning off portable annotations for ${root} failed: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(`Reading Room could not turn off portable annotations for "${name}": ${errorText(err)}`);
     }
   }
 
-  /** The entry of More: on runs `keepInFolder`, off runs `stopKeepingInFolder`, for the viewer's folder. */
+  /** The entry of More: on runs `turnOn`, off runs `turnOff`, for the viewer's workspace folder. */
   async toggle(panel: PreviewPanel): Promise<void> {
     const place = this.mirror.placeOf(this.refFor(panel.uri));
     if (!place || !this.enabled()) return;
-    if ((await this.mirror.modeOf(place.root)) === 'shared') await this.stopKeepingInFolder(place.root);
-    else await this.keepInFolder(place.root);
+    if ((await this.mirror.modeOf(place.root)) === 'shared') await this.turnOff(place.root);
+    else await this.turnOn(place.root);
   }
 
   /** Command: remove sidecars whose document is gone (shared mode only). */
-  async cleanFolderAnnotations(): Promise<void> {
-    const root = await this.pickRoot('Remove folder annotations of missing files', async (r) => (await this.mirror.modeOf(r)) === 'shared');
+  async removeMissing(): Promise<void> {
+    const root = await this.pickRoot('Remove portable annotations of missing files', async (r) => (await this.mirror.modeOf(r)) === 'shared');
     if (!root) return;
     try {
       const orphans = await this.mirror.orphans(root, true);
@@ -627,17 +629,17 @@ export class FolderSync implements vscode.Disposable {
       }
       const picked = await vscode.window.showQuickPick(
         orphans.map((o) => ({ label: o.docRel, description: o.count === undefined ? 'cannot be read' : plural(o.count, 'annotation'), orphan: o })),
-        { canPickMany: true, title: `Folder annotations of missing files in "${nameOf(root)}"`, placeHolder: 'Pick the ones to remove from .reading-room' },
+        { canPickMany: true, title: `Portable annotations of missing files in "${nameOf(root)}"`, placeHolder: 'Pick the ones to remove from .reading-room' },
       );
       if (!picked || picked.length === 0) return;
       const removed = await this.mirror.removeSidecars(
         root,
         picked.map((p) => p.orphan.rel),
       );
-      void vscode.window.showInformationMessage(`Removed the folder annotations of ${plural(removed, 'missing file')}.`);
+      void vscode.window.showInformationMessage(`Removed the portable annotations of ${plural(removed, 'missing file')}.`);
     } catch (err) {
-      this.log.error(`Removing folder annotations in ${root} failed: ${errorText(err)}`);
-      void vscode.window.showErrorMessage(`Reading Room could not remove the folder annotations: ${errorText(err)}`);
+      this.log.error(`Removing portable annotations in ${root} failed: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(`Reading Room could not remove the portable annotations: ${errorText(err)}`);
     }
   }
 

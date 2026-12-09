@@ -124,9 +124,9 @@ export interface PanelHost {
 export interface PanelFolders {
   /** Syncs the document with its folder's copy before the viewer gets its annotations (at most two seconds). */
   beforeOpen(panel: PreviewPanel): Promise<void>;
-  /** What the entry "Keep annotations in this folder" of More shows. */
+  /** What the entry "Portable annotations" of More shows. */
   menuFor(uri: vscode.Uri): Promise<FolderMenuState>;
-  /** The entry was clicked: turn keeping annotations in the folder on or off (asking first). */
+  /** The entry was clicked: turn portable annotations on or off for the document's workspace folder (asking first). */
   toggle(panel: PreviewPanel): Promise<void>;
   /** The glossaries kept in the document's folder for documents never opened on this computer. */
   folderGlossaries(uri: vscode.Uri, localKeys: Set<string>): Promise<ListedGlossary[]>;
@@ -644,7 +644,7 @@ export class PreviewPanel implements vscode.Disposable {
     this.ready = true;
     this.host.sounds.pageLoaded(this);
     // The folder's annotations first, so the viewer opens with them (never longer than two seconds).
-    await this.host.folders?.beforeOpen(this).catch((err: unknown) => this.host.log.error(`Syncing the folder annotations of ${this.fileName} failed: ${String(err)}`));
+    await this.host.folders?.beforeOpen(this).catch((err: unknown) => this.host.log.error(`Syncing the portable annotations of ${this.fileName} failed: ${String(err)}`));
     if (this.disposed) return;
     const folder = await this.host.folders?.menuFor(this.uri).catch((err: unknown) => {
       this.host.log.error(`Reading the folder state of ${this.fileName} failed: ${String(err)}`);
@@ -992,7 +992,7 @@ export class PreviewPanel implements vscode.Disposable {
     this.post({ type: 'quietSelection', quiet });
   }
 
-  /** Whether the entry "Keep annotations in this folder" of More is shown, and checked. */
+  /** Whether the entry "Portable annotations" of More is shown, and checked. */
   setFolderMenu(folder: FolderMenuState): void {
     this.post({ type: 'folder', folder });
   }
@@ -1243,7 +1243,7 @@ export class PreviewPanel implements vscode.Disposable {
       case 'importGlossary':
         await this.importGlossary();
         break;
-      case 'keepInFolder':
+      case 'togglePortable':
         await this.host.folders?.toggle(this);
         break;
     }

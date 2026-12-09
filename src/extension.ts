@@ -247,10 +247,10 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     'readingRoom.clearCache': () => m.clearCache(),
     'readingRoom.showLog': () => log.show(true),
-    'readingRoom.keepInFolder': () => folderSync.keepInFolder(),
-    'readingRoom.stopKeepingInFolder': () => folderSync.stopKeepingInFolder(),
-    'readingRoom.restoreRemovedByFolder': () => folderSync.restoreRemoved(),
-    'readingRoom.cleanFolderAnnotations': () => folderSync.cleanFolderAnnotations(),
+    'readingRoom.turnOnPortableAnnotations': () => folderSync.turnOn(),
+    'readingRoom.turnOffPortableAnnotations': () => folderSync.turnOff(),
+    'readingRoom.restoreRemovedPortableAnnotations': () => folderSync.restoreRemoved(),
+    'readingRoom.removePortableAnnotationsOfMissingFiles': () => folderSync.removeMissing(),
   };
   for (const [id, handler] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(id, handler));

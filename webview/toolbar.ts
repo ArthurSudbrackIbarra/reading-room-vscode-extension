@@ -47,7 +47,7 @@ export interface ToolbarActions {
   /** Selecting text opens the bar next to it (highlight, note, marker, translate), or leaves the text alone. */
   toggleQuietSelection(): void;
   /** Keep the annotations of this document's folder in its `.reading-room`, or stop (the host asks first). */
-  toggleKeepInFolder(): void;
+  togglePortable(): void;
   /** `withAnnotations`: with highlights, notes, drawings and text boxes (the default), or without any. */
   download(withAnnotations: boolean): void;
 }
@@ -72,7 +72,7 @@ export const QUIET_LABEL = 'No bar when selecting text';
 /** The entry of More that brings in terms defined in other documents. */
 export const IMPORT_GLOSSARY_LABEL = 'Import glossary terms…';
 /** The entry of More that keeps the annotations in the document's folder (`.reading-room`). */
-export const KEEP_IN_FOLDER_LABEL = 'Keep annotations in this folder';
+export const PORTABLE_LABEL = 'Portable annotations';
 
 const ZOOM_FITS: { value: ZoomValue; label: string; icon: string }[] = [
   { value: 'page-width', label: 'Fit width', icon: 'arrow-both' },
@@ -140,7 +140,7 @@ export class Toolbar {
   private theme: PageTheme = 'light';
   private fullView = false;
   private quietSelection = false;
-  /** The entry "Keep annotations in this folder": shown (a document in a folder on disk), and checked. */
+  /** The entry "Portable annotations": shown (a document in a workspace folder on disk), and checked. */
   private folder: { available: boolean; kept: boolean } = { available: false, kept: false };
   private markerExists = false;
   private soundsAvailable = false;
@@ -341,8 +341,8 @@ export class Toolbar {
     }
     // For readers who follow the lines with the selection: nothing opens over the text they select.
     room.push({ icon: 'eye-closed', label: QUIET_LABEL, role: 'checkbox', checked: this.quietSelection, run: () => actions.toggleQuietSelection() });
-    // Only for a document in a folder on disk (and when keeping annotations in folders is on).
-    if (this.folder.available) room.push({ icon: 'folder', label: KEEP_IN_FOLDER_LABEL, role: 'checkbox', checked: this.folder.kept, run: () => actions.toggleKeepInFolder() });
+    // Only for a document in a workspace folder on disk (and when portable annotations are allowed).
+    if (this.folder.available) room.push({ icon: 'folder', label: PORTABLE_LABEL, role: 'checkbox', checked: this.folder.kept, run: () => actions.togglePortable() });
     // What is about the document, not the viewer: the terms of other documents, and converting it again.
     room.push({ icon: glossaryIcon(), label: IMPORT_GLOSSARY_LABEL, run: () => actions.importGlossary() });
     room.push({
@@ -563,7 +563,7 @@ export class Toolbar {
     this.quietSelection = quiet;
   }
 
-  /** Whether the entry "Keep annotations in this folder" of More is shown, and checked. */
+  /** Whether the entry "Portable annotations" of More is shown, and checked. */
   setFolder(folder: { available: boolean; kept: boolean }): void {
     this.folder = { available: folder.available === true, kept: folder.available === true && folder.kept === true };
   }

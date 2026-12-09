@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- **Annotations that travel with a folder.** Reading Room can keep a copy of your annotations in the folder you have open in VS Code, so they go wherever the folder goes: a git repository, a synced folder, a zip file for a classmate.
-  - Turn it on with **Reading Room: Keep Annotations in This Folder…** in the Command Palette, or with **Keep annotations in this folder** in the ⋯ menu of the viewer. Reading Room asks first, then makes a folder named `.reading-room` and keeps one small file per annotated document in it.
+- **Portable annotations.** Reading Room can save a copy of your annotations inside the workspace folder you have open in VS Code, in a hidden `.reading-room` folder at its root, so they go wherever the folder goes: a git repository, a synced folder, a zip file for a classmate.
+  - Turn them on with **Portable annotations** in the ⋯ menu of the viewer, or **Reading Room: Turn On Portable Annotations…** in the Command Palette. Reading Room asks first, then makes `.reading-room` and saves one small file per annotated document in it, starting with the annotations you already have on that folder's documents.
   - What goes into the folder: highlights with their notes, drawings, text boxes and the glossary of each document. What stays on this computer: the reading marker, the zoom, the undo history and the reading sounds. The files hold no path of your computer.
-  - **In a clone** (or a copy of a folder that has `.reading-room`), the folder's annotations show up as soon as you open one of its documents. Yours stay on this computer: the first time you annotate there, Reading Room asks whether to save them in the folder too, or keep them private.
+  - **In a clone** (or a copy of a folder that has `.reading-room`), the folder's annotations show up as soon as you open one of its documents. Yours stay on this computer: the first time you annotate there, Reading Room asks whether to make yours portable too, or keep them private.
   - **Two people, one folder.** Annotations are merged one by one: what each adds is kept, and an annotation changed on both sides keeps the newer change. The files are made for git: one annotation per line, always in the same order, and a `.gitattributes` that lets git keep both sides when two people annotate the same document.
-  - **Deletions follow the folder.** An annotation someone deleted from the folder's copy is deleted here too, and Reading Room says so with a **Restore** button. What was removed this way is kept for 30 days: **Reading Room: Restore Annotations Removed by the Folder…** brings it back.
-  - A document renamed or deleted in VS Code takes its file in `.reading-room` with it. A document renamed outside VS Code is found by its file name, and Reading Room asks before it uses the old annotations. **Reading Room: Remove Folder Annotations of Missing Files…** clears the files of documents that are gone.
-  - **Reading Room: Stop Keeping My Annotations in This Folder…** keeps yours private from now on, or deletes the `.reading-room` folder. Your own annotations stay on this computer either way.
-  - Nothing is read or written in a folder that is not trusted (Restricted Mode), and the setting **Reading Room: Folder Annotations: Enabled** turns the whole feature off.
+  - **Deletions follow the folder.** An annotation someone deleted from the portable copy is deleted here too, and Reading Room says so with a **Restore** button. What was removed this way is kept for 30 days: **Reading Room: Restore Removed Portable Annotations…** brings it back.
+  - A document renamed or deleted in VS Code takes its file in `.reading-room` with it. A document renamed outside VS Code is found by its file name, and Reading Room asks before it uses the old annotations. **Reading Room: Remove Portable Annotations of Missing Files…** clears the files of documents that are gone.
+  - **Reading Room: Turn Off Portable Annotations…** keeps yours private from now on, or deletes the `.reading-room` folder. Your own annotations stay on this computer either way.
+  - Nothing is read or written in a folder that is not trusted (Restricted Mode), and the setting **Reading Room: Portable Annotations: Enabled** turns the whole feature off.
 
 ## 0.15.0 — 2026-11-20
 

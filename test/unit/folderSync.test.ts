@@ -247,16 +247,16 @@ describe('a folder without .reading-room', () => {
     expect(fake.shown).toEqual([]);
 
     // The reader closes the question: nothing is made.
-    await a.folders.keepInFolder();
-    const asked = messages('Keep Reading Room annotations in "notes"?');
+    await a.folders.turnOn();
+    const asked = messages('Turn on portable annotations for "notes"?');
     expect(asked).toHaveLength(1);
     expect(asked[0].modal).toBe(true);
     expect(asked[0].detail).toContain('Anyone who gets the folder (a clone, a zip file) can read and change them.');
-    expect(asked[0].items).toEqual(['Keep in This Folder']);
+    expect(asked[0].items).toEqual(['Turn On']);
     expect(existsSync(join(root, '.reading-room'))).toBe(false);
 
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await a.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await a.folders.turnOn();
     await a.settle();
     expect(existsSync(join(root, '.reading-room', 'config.json'))).toBe(true);
     expect(sidecarIds(root)).toEqual(['one']);
@@ -270,8 +270,8 @@ describe('a folder without .reading-room', () => {
     expect(sidecarIds(root)).toEqual(['one', 'two']);
 
     // Asked again: only told that it is already so.
-    await a.folders.keepInFolder();
-    expect(messages('already keeps your annotations')).toHaveLength(1);
+    await a.folders.turnOn();
+    expect(messages('Portable annotations are already on for')).toHaveLength(1);
     a.dispose();
   });
 
@@ -280,19 +280,19 @@ describe('a folder without .reading-room', () => {
     fake.folders = [root];
     const a = reader('a');
     const doc = join(root, 'notes.md');
-    fake.config['folderAnnotations.enabled'] = false;
+    fake.config['portableAnnotations.enabled'] = false;
     const panel = await a.open(doc);
     expect(await a.folders.menuFor(panel.uri)).toEqual({ available: false, kept: false });
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await a.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await a.folders.turnOn();
     expect(messages('turned off')).toHaveLength(1);
     expect(existsSync(join(root, '.reading-room'))).toBe(false);
 
     fake.config = {};
     fake.trusted = false;
     expect(await a.folders.menuFor(panel.uri)).toEqual({ available: false, kept: false });
-    await a.folders.keepInFolder();
-    expect(messages('only when the folder is trusted')).toHaveLength(1);
+    await a.folders.turnOn();
+    expect(messages('work only in a trusted folder')).toHaveLength(1);
     expect(existsSync(join(root, '.reading-room'))).toBe(false);
     a.dispose();
   });
@@ -305,8 +305,8 @@ describe('a folder that comes with .reading-room (a clone, a zip file)', () => {
     fake.folders = [origin];
     const author = reader('author');
     await author.addHighlight(join(origin, 'notes.md'), hl('theirs', 'from the author'));
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await author.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await author.folders.turnOn();
     await author.settle();
     author.dispose();
     const clone = join(tmp, 'clone');
@@ -324,26 +324,26 @@ describe('a folder that comes with .reading-room (a clone, a zip file)', () => {
     const panel = await b.open(doc);
     expect(await b.ids(doc)).toEqual(['theirs']);
     expect(await b.folders.menuFor(panel.uri)).toEqual({ available: true, kept: false });
-    expect(messages('Reading Room shows the annotations kept in this folder (.reading-room).')).toHaveLength(1);
-    expect(messages('Save yours there too?')).toHaveLength(0);
+    expect(messages('has portable annotations (.reading-room), and Reading Room shows them.')).toHaveLength(1);
+    expect(messages('Make yours portable too?')).toHaveLength(0);
 
     // The reader annotates: asked once, and nothing is written while the question is open or after "private".
-    fake.answers.push(['Save yours there too?', 'Keep Mine Private']);
+    fake.answers.push(['Make yours portable too?', 'Keep Mine Private']);
     await b.addHighlight(doc, hl('mine', 'my own note'));
     await b.settle();
-    const question = messages('Save yours there too?');
+    const question = messages('Make yours portable too?');
     expect(question).toHaveLength(1);
     expect(question[0].modal).toBe(false);
-    expect(question[0].items).toEqual(['Save in This Folder', 'Keep Mine Private']);
+    expect(question[0].items).toEqual(['Make Mine Portable', 'Keep Mine Private']);
     expect(readFileSync(sidecarOf(clone), 'utf8')).toBe(before);
     await b.addHighlight(doc, hl('mine2', 'another note'));
     await b.settle();
-    expect(messages('Save yours there too?')).toHaveLength(1);
+    expect(messages('Make yours portable too?')).toHaveLength(1);
     expect(readFileSync(sidecarOf(clone), 'utf8')).toBe(before);
     expect(await b.ids(doc)).toEqual(['mine', 'mine2', 'theirs']);
 
     // Later the reader turns it on from the menu: a second confirmation, then theirs are saved too.
-    fake.answers.push(['Save your Reading Room annotations in', 'Save Mine in This Folder']);
+    fake.answers.push(['Make your annotations portable in', 'Make Mine Portable']);
     await b.folders.toggle(panel as unknown as PreviewPanel);
     await b.settle();
     expect(sidecarIds(clone)).toEqual(['mine', 'mine2', 'theirs']);
@@ -351,7 +351,7 @@ describe('a folder that comes with .reading-room (a clone, a zip file)', () => {
     b.dispose();
   });
 
-  it('saves the reader`s own when they answer "Save in This Folder"; an unanswered question is not asked twice in a session', async () => {
+  it('saves the reader`s own when they answer "Make Mine Portable"; an unanswered question is not asked twice in a session', async () => {
     const clone = await cloned();
     const before = readFileSync(sidecarOf(clone), 'utf8');
     const b = reader('b');
@@ -361,7 +361,7 @@ describe('a folder that comes with .reading-room (a clone, a zip file)', () => {
     await b.settle();
     await b.addHighlight(doc, hl('mine2', 'another note'));
     await b.settle();
-    expect(messages('Save yours there too?')).toHaveLength(1);
+    expect(messages('Make yours portable too?')).toHaveLength(1);
     expect(readFileSync(sidecarOf(clone), 'utf8')).toBe(before);
     b.dispose();
 
@@ -369,10 +369,10 @@ describe('a folder that comes with .reading-room (a clone, a zip file)', () => {
     fake.shown = [];
     const again = reader('b');
     await again.open(doc);
-    fake.answers.push(['Save yours there too?', 'Save in This Folder']);
+    fake.answers.push(['Make yours portable too?', 'Make Mine Portable']);
     await again.addHighlight(doc, hl('mine3', 'a third note'));
     await again.settle(1200);
-    expect(messages('Save yours there too?')).toHaveLength(1);
+    expect(messages('Make yours portable too?')).toHaveLength(1);
     expect(sidecarIds(clone)).toEqual(['mine', 'mine2', 'mine3', 'theirs']);
     again.dispose();
   });
@@ -386,8 +386,8 @@ describe('the folder changes under an open viewer (a pull, a checkout)', () => {
     const doc = join(root, 'notes.md');
     await a.addHighlight(doc, hl('one', 'first'));
     await a.addHighlight(doc, hl('two', 'second'));
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await a.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await a.folders.turnOn();
     const panel = await a.open(doc);
     a.folders.start();
     await a.settle();
@@ -406,14 +406,14 @@ describe('the folder changes under an open viewer (a pull, a checkout)', () => {
     // A pull where "two" was deleted.
     const lines = readFileSync(sidecarOf(root), 'utf8').split('\n');
     writeFileSync(sidecarOf(root), lines.filter((l) => !l.includes('"id":"two"')).join('\n'));
-    fake.answers.push(["because the folder's copy no longer has them", 'Restore']);
+    fake.answers.push(['because the portable annotations (.reading-room) no longer have them', 'Restore']);
     watcher?.fire(sidecarOf(root));
     await a.settle(1300);
     expect(await a.ids(doc)).toEqual(['one', 'zzz']);
     await sleep(1800);
-    const told = messages("because the folder's copy no longer has them");
+    const told = messages('because the portable annotations (.reading-room) no longer have them');
     expect(told).toHaveLength(1);
-    expect(told[0].message).toBe("Reading Room removed 1 annotation of notes.md because the folder's copy no longer has them.");
+    expect(told[0].message).toBe('Reading Room removed 1 annotation of notes.md because the portable annotations (.reading-room) no longer have them.');
     expect(told[0].items).toEqual(['Restore']);
     await a.settle(900);
     expect(await a.ids(doc)).toEqual(['one', 'two', 'zzz']);
@@ -428,8 +428,8 @@ describe('the folder changes under an open viewer (a pull, a checkout)', () => {
     const a = reader('a');
     const doc = join(root, 'notes.md');
     await a.addHighlight(doc, hl('one', 'first'));
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await a.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await a.folders.turnOn();
     const panel = await a.open(doc);
     a.folders.start();
     await a.settle();
@@ -463,13 +463,13 @@ describe('stopping', () => {
     const a = reader('a');
     const doc = join(root, 'notes.md');
     await a.addHighlight(doc, hl('one', 'first'));
-    fake.answers.push(['Keep Reading Room annotations in', 'Keep in This Folder']);
-    await a.folders.keepInFolder();
+    fake.answers.push(['Turn on portable annotations for', 'Turn On']);
+    await a.folders.turnOn();
     const panel = await a.open(doc);
     await a.settle();
     const before = readFileSync(sidecarOf(root), 'utf8');
 
-    fake.answers.push(['Stop keeping your annotations in', 'Keep mine private']);
+    fake.answers.push(['Turn off portable annotations for', 'Keep mine private']);
     await a.folders.toggle(panel as unknown as PreviewPanel);
     expect(fake.picks.at(-1)?.items.map((i) => i.label)).toEqual(['Keep mine private from now on', 'Delete the .reading-room folder…']);
     expect(panel.menus.at(-1)).toEqual({ available: true, kept: false });
@@ -478,15 +478,15 @@ describe('stopping', () => {
     expect(readFileSync(sidecarOf(root), 'utf8')).toBe(before);
 
     // Deleting: closing the confirmation keeps the folder.
-    fake.answers.push(['Stop keeping your annotations in', 'Delete the .reading-room folder']);
-    await a.folders.stopKeepingInFolder();
+    fake.answers.push(['Turn off portable annotations for', 'Delete the .reading-room folder']);
+    await a.folders.turnOff();
     const confirm = messages('Delete the .reading-room folder of "notes"?');
     expect(confirm).toHaveLength(1);
     expect(confirm[0].modal).toBe(true);
     expect(existsSync(join(root, '.reading-room'))).toBe(true);
 
-    fake.answers.push(['Stop keeping your annotations in', 'Delete the .reading-room folder'], ['Delete the .reading-room folder of', 'Delete']);
-    await a.folders.stopKeepingInFolder();
+    fake.answers.push(['Turn off portable annotations for', 'Delete the .reading-room folder'], ['Delete the .reading-room folder of', 'Delete']);
+    await a.folders.turnOff();
     await a.settle();
     expect(existsSync(join(root, '.reading-room'))).toBe(false);
     expect(existsSync(doc)).toBe(true);

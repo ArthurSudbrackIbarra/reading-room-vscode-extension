@@ -145,7 +145,7 @@ export const MIRROR_README_TEXT = `# .reading-room
 
 This folder was made by Reading Room, an extension for VS Code that shows documents as pages to read and annotate (https://github.com/ArthurSudbrackIbarra/reading-room-vscode-extension).
 
-It holds the highlights, notes, drawings, text boxes and glossaries of the documents in this folder: one file per document, under \`annotations/\`. Reading Room shows them when one of these documents is opened.
+It holds the portable annotations of this folder: the highlights, notes, drawings, text boxes and glossaries of its documents, one file per document, under \`annotations/\`. Reading Room shows them when one of these documents is opened.
 
 It is safe to commit. Deleting it only removes this shared copy: every reader keeps their own annotations in VS Code.
 
@@ -333,7 +333,7 @@ export class FolderMirror {
       throw new Error(message);
     };
     if (allow === 'shared') {
-      if ((await this.modeOf(root)) !== 'shared') refuse('the reader does not keep their annotations in this folder');
+      if ((await this.modeOf(root)) !== 'shared') refuse('portable annotations are not turned on for this folder');
       if (((await this.info(root)).format ?? PORTABLE_FORMAT) > PORTABLE_FORMAT) refuse('the folder was made by a newer version of Reading Room');
     }
     for (const target of targets) {
@@ -404,7 +404,7 @@ export class FolderMirror {
   /** Deletes the mirror of a root (the reader confirmed it) and forgets this machine's bases of its documents. */
   async deleteMirror(root: string): Promise<void> {
     const keys = new Set<string>();
-    for (const rel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the folder annotations of ${root}`))) {
+    for (const rel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the portable annotations of ${root}`))) {
       const docRel = docRelOfSidecar(rel);
       if (docRel) keys.add(this.keyOf(this.refOf(docPathOf(root, docRel, this.platform))));
     }
@@ -531,7 +531,7 @@ export class FolderMirror {
     const key = this.keyOf(ref);
     this.known.set(key, ref);
     return this.enqueue(key, () => this.syncNow(ref, key, reason)).catch((err: unknown) => {
-      this.log.error(`Syncing the folder annotations of ${ref.uri} failed: ${errorText(err)}`);
+      this.log.error(`Syncing the portable annotations of ${ref.uri} failed: ${errorText(err)}`);
       return { ...nothing('none'), error: errorText(err) };
     });
   }
@@ -547,7 +547,7 @@ export class FolderMirror {
     const base = await this.readBase(key);
     const sidecar = await this.readSettled(place.sidecar, base?.set);
     if (sidecar.state === 'damaged') {
-      this.log.warn(`The folder annotations ${place.sidecar} cannot be read (${sidecar.reason}): nothing of them is used, and nothing is changed`);
+      this.log.warn(`The portable annotations ${place.sidecar} cannot be read (${sidecar.reason}): nothing of them is used, and nothing is changed`);
       return { ...nothing(mode), damaged: { sidecar: place.sidecar, reason: sidecar.reason } };
     }
     // The whole mirror may have gone while this ran (a branch without it): then nothing is deleted.
@@ -924,7 +924,7 @@ export class FolderMirror {
     const root = this.options.rootOf(fromDir);
     const rel = root ? relativeDocPath(root, fromDir, this.platform) : undefined;
     if (root && rel) {
-      for (const sidecarRel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the folder annotations of ${root}`))) {
+      for (const sidecarRel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the portable annotations of ${root}`))) {
         const docRel = docRelOfSidecar(sidecarRel);
         if (docRel && fold(docRel).startsWith(`${fold(rel)}/`)) docs.add(docPathOf(root, docRel, this.platform));
       }
@@ -961,7 +961,7 @@ export class FolderMirror {
     const rel = root ? relativeDocPath(root, fsPath, this.platform) : undefined;
     const fold = (p: string) => (foldsCase(this.platform) ? p.toLowerCase() : p);
     if (root && rel) {
-      for (const sidecarRel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the folder annotations of ${root}`))) {
+      for (const sidecarRel of await this.listSidecars(root, true).catch(this.warned([] as string[], `Could not list the portable annotations of ${root}`))) {
         const docRel = docRelOfSidecar(sidecarRel);
         if (docRel && fold(docRel).startsWith(`${fold(rel)}/`)) docs.add(docPathOf(root, docRel, this.platform));
       }
@@ -1105,7 +1105,7 @@ export class FolderMirror {
       const key = this.keyOf(ref);
       if (localKeys.has(key)) continue;
       const read = await this.readSidecar(this.path.join(annotationsDirOf(root, this.platform), ...rel.split('/'))).catch(
-        this.warned(undefined, `Could not read the folder annotations ${rel} of ${root}`),
+        this.warned(undefined, `Could not read the portable annotations ${rel} of ${root}`),
       );
       if (read?.state !== 'ok') continue;
       const terms = read.set.lines.filter((l) => l.type === 'term').flatMap((l) => termFromValue(l.value) ?? []);

@@ -248,23 +248,23 @@
         "category": "Reading Room"
       },
       {
-        "command": "readingRoom.keepInFolder",
-        "title": "Keep Annotations in This Folder…",
+        "command": "readingRoom.turnOnPortableAnnotations",
+        "title": "Turn On Portable Annotations…",
         "category": "Reading Room"
       },
       {
-        "command": "readingRoom.stopKeepingInFolder",
-        "title": "Stop Keeping My Annotations in This Folder…",
+        "command": "readingRoom.turnOffPortableAnnotations",
+        "title": "Turn Off Portable Annotations…",
         "category": "Reading Room"
       },
       {
-        "command": "readingRoom.restoreRemovedByFolder",
-        "title": "Restore Annotations Removed by the Folder…",
+        "command": "readingRoom.restoreRemovedPortableAnnotations",
+        "title": "Restore Removed Portable Annotations…",
         "category": "Reading Room"
       },
       {
-        "command": "readingRoom.cleanFolderAnnotations",
-        "title": "Remove Folder Annotations of Missing Files…",
+        "command": "readingRoom.removePortableAnnotationsOfMissingFiles",
+        "title": "Remove Portable Annotations of Missing Files…",
         "category": "Reading Room"
       }
     ],
@@ -409,19 +409,19 @@
           "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
         },
         {
-          "command": "readingRoom.keepInFolder",
+          "command": "readingRoom.turnOnPortableAnnotations",
           "when": "workspaceFolderCount > 0"
         },
         {
-          "command": "readingRoom.stopKeepingInFolder",
+          "command": "readingRoom.turnOffPortableAnnotations",
           "when": "workspaceFolderCount > 0"
         },
         {
-          "command": "readingRoom.restoreRemovedByFolder",
+          "command": "readingRoom.restoreRemovedPortableAnnotations",
           "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
         },
         {
-          "command": "readingRoom.cleanFolderAnnotations",
+          "command": "readingRoom.removePortableAnnotationsOfMissingFiles",
           "when": "activeWebviewPanelId == 'readingRoom.preview' || activeCustomEditorId == 'readingRoom.pdf'"
         }
       ]
@@ -575,11 +575,11 @@
           "scope": "application",
           "description": "Keep a second copy of your annotations (highlights, notes, drawings, text boxes, reading positions and the undo history) in a folder outside VS Code's storage. VS Code deletes an extension's storage when the extension is uninstalled; with this copy, your annotations come back when Reading Room is installed again. The folder is on this computer only, never in your own folders: run \"Reading Room: Reveal Backup Folder\" to see it. Turning this off stops the copying and leaves the folder as it is; delete it yourself to remove the copy."
         },
-        "readingRoom.folderAnnotations.enabled": {
+        "readingRoom.portableAnnotations.enabled": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "description": "Let Reading Room show the annotations kept in a folder's .reading-room directory, and keep yours there when you choose to (\"Reading Room: Keep Annotations in This Folder…\"). Nothing is put in a folder unless you choose it for that folder. Turned off, .reading-room directories are neither read nor written; your annotations stay on this computer."
+          "description": "Portable annotations: show the annotations saved in the .reading-room directory at the root of a workspace folder, and save yours there when you turn them on for that folder (\"Reading Room: Turn On Portable Annotations…\"), so they travel with the folder (git, a synced folder, a zip file). Nothing is put in a folder unless you choose it for that folder. Turned off, .reading-room directories are neither read nor written; your annotations stay on this computer."
         }
       }
     },

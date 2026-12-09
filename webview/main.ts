@@ -256,7 +256,7 @@ class App {
       refresh: () => this.command('refresh'),
       toggleFullView: () => this.command('toggleFullView'),
       toggleQuietSelection: () => this.toggleQuietSelection(),
-      toggleKeepInFolder: () => this.command('keepInFolder'),
+      togglePortable: () => this.command('togglePortable'),
       download: (withHighlights) => this.command(withHighlights ? 'download' : 'downloadWithoutHighlights'),
     });
     this.toolbar.setKind(this.kind);
