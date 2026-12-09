@@ -19,6 +19,8 @@ export interface Settings {
   backup: boolean;
   /** Whether the translate tool may download a language pack (after asking) when it needs one. */
   translationDownload: 'ask' | 'never';
+  /** Whether annotations may be kept in (and read from) a folder's `.reading-room` directory. */
+  portableAnnotations: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export function readSettings(): Settings {
     textSnapshots: c.get<boolean>('textSnapshots') !== false,
     backup: c.get<boolean>('backup.enabled') !== false,
     translationDownload: c.get<string>('translationDownload') === 'never' ? 'never' : 'ask',
+    portableAnnotations: c.get<boolean>('portableAnnotations.enabled') !== false,
   };
 }
 

@@ -256,6 +256,7 @@ class App {
       refresh: () => this.command('refresh'),
       toggleFullView: () => this.command('toggleFullView'),
       toggleQuietSelection: () => this.toggleQuietSelection(),
+      togglePortable: () => this.command('togglePortable'),
       download: (withHighlights) => this.command(withHighlights ? 'download' : 'downloadWithoutHighlights'),
     });
     this.toolbar.setKind(this.kind);
@@ -599,6 +600,7 @@ class App {
         this.showColor(init.color);
         this.toolbar.setFullView(init.fullView);
         this.setQuietSelection(init.quietSelection === true);
+        if (init.folder) this.toolbar.setFolder(init.folder);
         this.setTool(init.toolActive, false);
         if (init.drawStyle) this.setDrawStyle(init.drawStyle, false);
         this.drawHint = init.drawHint === true;
@@ -737,6 +739,9 @@ class App {
         break;
       case 'quietSelection':
         this.setQuietSelection(msg.quiet === true);
+        break;
+      case 'folder':
+        this.toolbar.setFolder(msg.folder);
         break;
       case 'document':
         this.uri = msg.uri;

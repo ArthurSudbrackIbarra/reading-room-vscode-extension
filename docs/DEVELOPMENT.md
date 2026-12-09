@@ -12,6 +12,7 @@ This is the technical companion of the [README](../README.md), which is written 
 - [Making the pages](#making-the-pages)
 - [How annotations are anchored](#how-annotations-are-anchored)
 - [Translating](#translating)
+- [Annotations in a folder](#annotations-in-a-folder)
 - [Stored files](#stored-files)
 - [The earlier name](#the-earlier-name)
 - [Technical limitations](#technical-limitations)
@@ -69,8 +70,9 @@ To try a build without installing it, open the folder in VS Code and press `F5`,
 | --- | --- |
 | `src/extension.ts` | Activation: the store, the cache, the lazily loaded converter, the commands; brings over the data of the [earlier name](#the-earlier-name) |
 | `src/converter/` | Markdown/text → HTML → PDF; no `vscode` dependency |
-| `src/preview/` | Viewers (preview panels and the PDF custom editor), commands, rendering, downloads |
-| `src/store/` | Highlight, note, drawing, text box and marker storage; the undo history (`HistoryStore.ts`); the glossaries (`GlossaryStore.ts`); the copy outside VS Code's storage (`Backup.ts`); the reader's own sounds; `atomicWrite.ts`, the only code that writes into the storage folder and the backup |
+| `src/preview/` | Viewers (preview panels and the PDF custom editor), commands, rendering, downloads; `FolderSync.ts` ties the [folder copy of the annotations](#annotations-in-a-folder) to VS Code (choices, watchers, messages, its commands) |
+| `src/store/` | Highlight, note, drawing, text box and marker storage; the undo history (`HistoryStore.ts`); the glossaries (`GlossaryStore.ts`); the copy outside VS Code's storage (`Backup.ts`); the reader's own sounds; `FolderMirror.ts`, the [folder copy](#annotations-in-a-folder) of the annotations (sync, the write gate, the safety net; no `vscode`); `atomicWrite.ts`, the only code that writes into the storage folder, the backup and a folder's `.reading-room` |
+| `src/portable/` | The format of the folder copy of the annotations: paths (`paths.ts`), canonical lines and reading a sidecar (`format.ts`), the three-way merge (`merge.ts`). Pure, no `vscode` and no I/O |
 | `src/cache/` | The disk cache of converted PDFs |
 | `src/anchoring/` | Keeping annotations on their content. Pure TypeScript, no `vscode` and no DOM: the text model, the diff between two versions (`diff.ts`), finding an anchor again (`resolve.ts`), what drawings are bound to (`layout.ts`, `binding.ts`), matching PDF pages (`pageAlign.ts`), resolving everything for one render (`runs.ts`) |
 | `src/shared/` | Types, messages, colors, the drawing and text box model and geometry, the glossary model and the search for its terms (`glossary.ts`), small rules of the interface (`ui.ts`: size classes, list sections), and what selecting several annotations needs without the DOM (`selection.ts`: Shift+click ranges, moving a group, the clipboard format), shared by the extension and the viewer |
@@ -87,11 +89,12 @@ To try a build without installing it, open the folder in VS Code and press `F5`,
 
 ## Hard rules
 
-- **The extension never writes to the reader's documents and never creates files in the workspace.** Files are written only by `src/store/atomicWrite.ts` (the extension's storage folder and [its backup](#the-backup)) and `src/export/downloads.ts` (the path picked in the save dialog). `test/unit/writeGuard.test.ts` fails when any other source file calls a write API.
+- **The extension never writes to the reader's documents, and writes in the workspace only inside `<root>/.reading-room/`.** Files are written only by `src/store/atomicWrite.ts` (the extension's storage folder, [its backup](#the-backup), and a folder's `.reading-room`) and `src/export/downloads.ts` (the path picked in the save dialog). `test/unit/writeGuard.test.ts` fails when any other source file calls a write API.
+- **Every write, move and removal in a workspace goes through one gate**, `FolderMirror.inMirror`: the reader keeps their annotations of that folder in it (`shared`), or just confirmed making or deleting the mirror; the target, resolved, is inside `<root>/.reading-room/` (compared with a trailing separator, without case on Windows and macOS); the mirror is not a symbolic link, and nothing on the way leads out of it. Otherwise it logs, throws and writes nothing.
 - **`src/anchoring/` stays pure**: no `vscode`, no DOM, so it is unit-tested as it runs.
 - **The webview's CSP is strict**: no inline style attributes in markup, no `eval`, no markup strings. Styles go through CSSOM and icons are built with DOM calls.
 - **Settings have `"scope": "application"`** (or `machine`), so a workspace cannot change how the extension behaves.
-- **Nothing is deleted automatically**: annotations whose content is gone are kept as orphans.
+- **Nothing is deleted automatically**: annotations whose content is gone are kept as orphans. (Annotations deleted from a folder's `.reading-room` copy are deleted here too, but go to a safety net first, kept 30 days.)
 - **What the reader reads stays on the computer.** The extension uses the network for three things only, each of them a download: remote images of a Markdown file (`readingRoom.allowRemoteImages`), Chromium when no browser is found, and a language pack of the translate tool. The last two ask first. Text is never sent anywhere.
 
 ## Making the pages
@@ -136,6 +139,18 @@ The translate tool runs a translator inside VS Code: [Bergamot](https://github.c
 - **The text** (`readingText`): the text model has one space where a line ends. There, a hyphen between two lowercase letters is taken out with the space ("sen- tence"), and so is a space between two characters of a script written without spaces. Long texts are cut at the ends of sentences into pieces of 1,200 characters (`chunkText`), and the viewer shows what is translated so far.
 - **Requests** are served one at a time (`TranslationService`): they share the translator, and two must not ask about the same download. A new request of a viewer, or closing the translation, drops the one before it. A download that is under way goes on.
 - **In the viewer** (`webview/translate.ts`): the language menus and the popover. The translate tool is a mode like the highlight tool (`translateActive` in `main.ts`), not one of the drawing modes.
+
+## Annotations in a folder
+
+Since 0.16 the portable part of a document's annotations can be kept in the workspace folder it is in, so it travels with the folder (`src/portable/`, `src/store/FolderMirror.ts`, `src/preview/FolderSync.ts`). VS Code's storage stays the primary copy; the folder holds a mirror that is merged into it.
+
+- **The mirror**: `<root>/.reading-room/` with `config.json` (`{"app":"reading-room","format":1}`; without it, or with another `app`, the folder is not a mirror), `README.md`, `.gitattributes` (`merge=union` for the sidecars) and `annotations/<path of the document>.jsonl`, one sidecar per document. Only workspace folders on disk (`file:`) count; the innermost one for nested roots; nothing inside `.reading-room` is mirrored.
+- **A sidecar** is JSON Lines: a header `{"type":"reading-room","format":1}`, then one line per highlight (the quote selector, color, note, anchor, dates), drawing or text box (without `anchorStates`) and glossary term. Keys are sorted, lines sorted by type and id, LF line ends: the same annotations always make the same text. No path, URI, marker, view state, history or derived state. Reading tolerates a BOM, CRLF, conflict markers (read as the union), empty lines, repeated headers and ids (the newer wins) and unknown types (kept and written back as they are); a line that is not JSON, a file over 8 MB or 20,000 lines makes it damaged (not used, not written). A header or config with a higher `format` makes it read only.
+- **Modes**, per root and reader (`globalState` `readingRoom.folderChoices`): no mirror → `none`; a mirror and no choice → `undecided` (read, never written; the reader is asked once per session after a change of their own); `private` (read only); `shared` (read and written). The setting `readingRoom.portableAnnotations.enabled` and Restricted Mode make every root `none`.
+- **One sync** (`FolderMirror.sync`, queued per document): ours (the stores), theirs (the sidecar) and the base (`portable/<key>.base.jsonl`, what the sidecar held after this computer's last sync) are merged per type and id: what one side changed against the base wins, an edit beats a deletion, and only a change on both sides is decided by `updatedAt` (ties: the greater canonical line). One meaning per term per document. What differs is put into the stores through their own methods (so other windows, the backup and the change hooks work as for any change); unchanged annotations keep their derived state. What the folder lost goes to the safety net first (`portable/<key>.removed.json`, 500 entries, 30 days). In `shared` mode the sidecar is written when its text differs (removed when empty, with the folders it leaves empty). The base is written last, and not when writing the folder failed. Running it again at once changes nothing.
+- **When**: before a viewer gets its `init` (at most two seconds, then it refreshes later), 400 ms after the stores wrote a document this session knows, 300 ms after its sidecar changed on disk (a watcher per root on `.reading-room`), when a root becomes `shared` (every document of it with annotations), and when trust, the setting or the folders change. Renames and deletions in VS Code move or remove the sidecar (`shared`) and move or drop the base, so a document that comes back from the recycle bin does not look deleted in the folder.
+- **A sidecar that loses annotations is read twice**: when what was read would take annotations away (it lacks lines the base has, or cannot be read), `FolderMirror.readSettled` waits 600 ms and reads it again, until two reads agree (at most three times). Git replaces the files of a checkout one after the other, so a sidecar caught missing or half written is not taken for a deletion. If the whole `.reading-room` is gone, nothing is deleted here: the root is simply `none` until it comes back.
+- **Tests**: `portablePaths`, `portableFormat` and `portableMerge` (the pure parts, every row of the merge), `folderMirror` (real stores and folders: two computers on one folder, deletions and the safety net, renames, the write gate) and `folderSync` (the VS Code side against a stand-in for the `vscode` module: when the reader is asked, what each answer does, and that nothing is written before they said so).
 
 ## Stored files
 
@@ -225,6 +240,10 @@ VS Code deletes `globalStorage/<id>` when an extension is uninstalled (at its ne
 - `sounds/`, `cache/` and `translation/` are not in it: sound files can be 150 MB each, and the cache and the language packs are made or downloaded again.
 - A backup that cannot be written never gets in the way: it is logged once per run of failures.
 - Tests that start a real VS Code must point `APPDATA` (or `XDG_DATA_HOME`) at a scratch folder, or they write into the reader's own backup.
+
+### `portable/`
+
+For [annotations in a folder](#annotations-in-a-folder): `<hash>.base.jsonl`, the text of a document's sidecar after this computer's last sync with it, and `<hash>.removed.json`, the annotations the folder took away (`{schemaVersion, entries: [{removedAt, type, item}]}`, the whole local object, kept 30 days). Next to `highlights/`, so neither the stores nor the backup see them. Deleting the folder is safe: the next sync of each document is a first one (it adds, and deletes nothing).
 
 ### `cache/`
 

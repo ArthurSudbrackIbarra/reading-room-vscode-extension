@@ -36,10 +36,11 @@
 **Take it with you**
 
 - **Download** a PDF with your highlights, notes, drawings and text boxes as standard PDF annotations. Acrobat, Edge, Chrome, Firefox and Preview all show them.
+- **Portable annotations**: save the annotations of a workspace folder inside it, in a hidden `.reading-room` folder, and commit them with your documents. Anyone who clones the repository sees them, and edits from both sides are merged. See [Portable annotations](#portable-annotations).
 
 **Your files are left alone**
 
-- Reading Room never changes your documents and never creates files in your folders. Everything you add is stored in VS Code's own storage for the extension, with a [backup](#your-data) in your user folder so that uninstalling does not delete it. The only other file it writes is a PDF you download, where you choose.
+- Reading Room never changes your documents, and creates no files in your folders unless you turn on [portable annotations](#portable-annotations) for one. Everything you add is stored in VS Code's own storage for the extension, with a [backup](#your-data) in your user folder so that uninstalling does not delete it. The only other file it writes is a PDF you download, where you choose.
 
 ## Contents
 
@@ -59,6 +60,7 @@
 - [Download](#download)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Settings](#settings)
+- [Portable annotations](#portable-annotations)
 - [Your data](#your-data)
 - [What Markdown and text files look like](#what-markdown-and-text-files-look-like)
 - [Troubleshooting](#troubleshooting)
@@ -345,12 +347,41 @@ All commands are in the Command Palette: type **Reading Room**. Commands without
 | `readingRoom.chromiumPath` | _(empty)_ | Path to a Chrome, Edge or Chromium executable; empty means detect one |
 | `readingRoom.chromiumDownload` | `ask` | `ask`: offer to download Chromium when no browser is found; `never`: show an error instead |
 | `readingRoom.translationDownload` | `ask` | `ask`: offer to download a language pack when a translation needs one; `never`: translate only with the packs that are on this computer |
+| `readingRoom.portableAnnotations.enabled` | `true` | Show the [portable annotations](#portable-annotations) of a workspace folder (its `.reading-room`), and save yours there when you turn them on for that folder. `false`: `.reading-room` is neither read nor written |
 
 The settings are the same in every workspace: workspace settings cannot change them.
 
+## Portable annotations
+
+Your annotations normally live only on your computer. **Portable annotations** save a copy of them inside the workspace folder you have open in VS Code (the folder you opened with **File > Open Folder**, or each folder of a multi-root workspace), in a hidden folder named `.reading-room` at its root, like `.git`. They then go wherever the folder goes: a git repository, a synced folder, a zip file for a classmate.
+
+```text
+my-course/                  ← the workspace folder
+├── .reading-room/
+│   ├── annotations/
+│   │   ├── week-1.md.jsonl
+│   │   └── papers/attention.pdf.jsonl
+│   ├── .gitattributes
+│   ├── config.json
+│   └── README.md
+├── week-1.md
+└── papers/attention.pdf
+```
+
+- **Turn them on** with **Portable annotations** in the ⋯ menu of the viewer, or **Reading Room: Turn On Portable Annotations…** in the Command Palette. Reading Room names the workspace folder and asks first. Then it makes `.reading-room` and saves the annotations you already have on that folder's documents (all of them, not only the open one), one small file per document. From then on, every change is saved there too.
+- **What is saved**: highlights with their notes, drawings, text boxes and each document's glossary. **What stays on this computer**: the reading marker, the zoom, the undo history and the reading sounds. The files hold no path of your computer. Anyone who gets the folder can read them.
+- **Commit them** like any other file: `git add .reading-room`. Nothing else is needed.
+- **In a clone**, or any copy of a folder that has `.reading-room`, its annotations show up as soon as you open one of its documents, and Reading Room says so once. Yours stay on this computer: the first time you annotate there, Reading Room asks whether to make yours portable too (**Make Mine Portable**) or keep them private (**Keep Mine Private**).
+- **Two people, one folder**: annotations are merged one by one. What each adds is kept; an annotation changed on both sides keeps the newer change; a change wins over a deletion. The files are made for git (one annotation per line, always in the same order), and `.reading-room/.gitattributes` lets git keep both sides when two people annotate the same document, with no merge conflict.
+- **Changes arrive by themselves**: after a `git pull`, a checkout or a sync, the open viewers show the new annotations without reopening.
+- **Deletions follow the folder**: an annotation deleted from the portable copy is deleted here too, and Reading Room says so, with a **Restore** button. What was removed this way is kept for 30 days: **Reading Room: Restore Removed Portable Annotations…** brings it back.
+- **Renames**: a document renamed, moved or deleted in VS Code takes its file in `.reading-room` with it. When a document renamed outside VS Code is opened, Reading Room looks for the file of a missing document with the same name and asks before it uses it. **Reading Room: Remove Portable Annotations of Missing Files…** clears the files of documents that are gone.
+- **Turn them off** with **Reading Room: Turn Off Portable Annotations…** (or the ⋯ menu entry again): keep yours private from now on, or delete the `.reading-room` folder. Your own annotations stay on this computer either way.
+- Nothing is read or written in a folder you have not trusted (Restricted Mode). The setting `readingRoom.portableAnnotations.enabled` turns the whole feature off.
+
 ## Your data
 
-Highlights, notes, drawings, text boxes, glossaries, reading positions and your own sounds live in VS Code's storage for this extension, never in your folders. **Reading Room: Reveal Annotation Data Folder** opens it.
+Highlights, notes, drawings, text boxes, glossaries, reading positions and your own sounds live in VS Code's storage for this extension, never in your folders unless you turn on [portable annotations](#portable-annotations). **Reading Room: Reveal Annotation Data Folder** opens it.
 
 - **Backup**: VS Code deletes an extension's storage when the extension is uninstalled. So Reading Room keeps a second copy of your annotations, of your glossaries and of the undo history, in a folder of its own outside VS Code. When it is installed again and finds no annotations, it brings them back from there and tells you. **Reading Room: Reveal Backup Folder** opens the folder:
 
@@ -404,7 +435,9 @@ Highlights, notes, drawings, text boxes, glossaries, reading positions and your 
 - The glossary is not written into the PDF you download.
 - While the first part of a long document is on screen, the rest is not there yet: the page count grows, and **Go to** the reading marker waits for its page.
 - Reading sounds play only while a Reading Room tab is open.
-- Renames done outside VS Code are not detected (use _Reattach Annotations_).
+- Renames done outside VS Code are not detected (use _Reattach Annotations_). With portable annotations, a renamed document is found by its file name only.
+- Portable annotations work only for the workspace folders themselves, on this computer's disk: not in a `.reading-room` of a folder above them, nor in remote or virtual workspaces.
+- Portable free drawings on the pages of a Markdown file can sit slightly off on a computer that lays out the pages differently (another browser version, other fonts).
 
 ## Credits
 

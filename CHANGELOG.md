@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Portable annotations.** Reading Room can save a copy of your annotations inside the workspace folder you have open in VS Code, in a hidden `.reading-room` folder at its root, so they go wherever the folder goes: a git repository, a synced folder, a zip file for a classmate.
+  - Turn them on with **Portable annotations** in the ⋯ menu of the viewer, or **Reading Room: Turn On Portable Annotations…** in the Command Palette. Reading Room asks first, then makes `.reading-room` and saves one small file per annotated document in it, starting with the annotations you already have on that folder's documents.
+  - What goes into the folder: highlights with their notes, drawings, text boxes and the glossary of each document. What stays on this computer: the reading marker, the zoom, the undo history and the reading sounds. The files hold no path of your computer.
+  - **In a clone** (or a copy of a folder that has `.reading-room`), the folder's annotations show up as soon as you open one of its documents. Yours stay on this computer: the first time you annotate there, Reading Room asks whether to make yours portable too, or keep them private.
+  - **Two people, one folder.** Annotations are merged one by one: what each adds is kept, and an annotation changed on both sides keeps the newer change. The files are made for git: one annotation per line, always in the same order, and a `.gitattributes` that lets git keep both sides when two people annotate the same document.
+  - **Deletions follow the folder.** An annotation someone deleted from the portable copy is deleted here too, and Reading Room says so with a **Restore** button. What was removed this way is kept for 30 days: **Reading Room: Restore Removed Portable Annotations…** brings it back.
+  - A document renamed or deleted in VS Code takes its file in `.reading-room` with it. A document renamed outside VS Code is found by its file name, and Reading Room asks before it uses the old annotations. **Reading Room: Remove Portable Annotations of Missing Files…** clears the files of documents that are gone.
+  - **Reading Room: Turn Off Portable Annotations…** keeps yours private from now on, or deletes the `.reading-room` folder. Your own annotations stay on this computer either way.
+  - Nothing is read or written in a folder that is not trusted (Restricted Mode), and the setting **Reading Room: Portable Annotations: Enabled** turns the whole feature off.
+
+## 0.15.0 — 2026-11-20
+
 - **A glossary tool**, the book with an A in the toolbar, next to the translate tool. Write what a term means once, and find it explained wherever it is written.
   - With the tool on, select a word, an acronym or a short phrase and write what it means. With no tool on, the book is at the end of the bar next to a selection.
   - Every place where the term is written gets a dotted purple line under it. Click a marked term to read its meaning, change it or delete it.

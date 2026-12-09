@@ -258,6 +258,56 @@ export class GlossaryStore {
     return added;
   }
 
+  /**
+   * Takes over what a folder's copy of the annotations decided (see store/FolderMirror.ts): the
+   * terms in `put` as they are (their dates are not stamped again, so both copies stay equal) and
+   * the removal of the ids in `remove`. A term of the list with the key of one put here gives way to
+   * it. Returns the ids that could not be put (not a usable term, or the glossary is full).
+   */
+  async applyFolder(ref: DocumentRef, put: readonly GlossaryTerm[], remove: readonly string[]): Promise<string[]> {
+    const entry = await this.entry(ref);
+    if (entry.readOnly) return put.map((t) => t.id);
+    let changed = false;
+    const gone = new Set(remove);
+    if (gone.size > 0) {
+      const kept = entry.terms.filter((t) => !gone.has(t.id));
+      changed = kept.length !== entry.terms.length;
+      entry.terms = kept;
+      for (const id of gone) entry.deletedIds.add(id);
+    }
+    const refused: string[] = [];
+    for (const raw of put) {
+      const term = sanitizeTerm(structuredClone(raw));
+      if (!term) {
+        refused.push(raw.id);
+        continue;
+      }
+      const key = termKey(term.term);
+      const index = entry.terms.findIndex((t) => t.id === term.id);
+      const sameKey = entry.terms.findIndex((t) => t.id !== term.id && termKey(t.term) === key);
+      if (index >= 0) {
+        entry.terms[index] = term;
+        if (sameKey >= 0) entry.deletedIds.add(entry.terms.splice(sameKey, 1)[0].id);
+      } else if (sameKey >= 0) {
+        entry.deletedIds.add(entry.terms[sameKey].id);
+        entry.terms[sameKey] = term;
+      } else if (entry.terms.length >= MAX_TERMS) {
+        refused.push(term.id);
+        continue;
+      } else {
+        entry.terms.push(term);
+      }
+      entry.deletedIds.delete(term.id);
+      entry.touched.add(term.id);
+      changed = true;
+    }
+    if (changed) {
+      entry.dirty = true;
+      this.schedule(this.options.keyOf(ref));
+    }
+    return refused;
+  }
+
   private schedule(key: string): void {
     clearTimeout(this.timers.get(key));
     const timer = setTimeout(() => {

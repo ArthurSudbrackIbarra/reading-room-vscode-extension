@@ -1,5 +1,7 @@
 // Guards the hard constraints: the extension writes files only through store/atomicWrite.ts
-// (its global storage folder) and export/ (the path the user picks in the save dialog).
+// (its global storage folder, the backup folder, and a folder's `.reading-room` mirror, which
+// store/FolderMirror.ts reaches only through its one checked gate) and export/ (the path the user
+// picks in the save dialog).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
